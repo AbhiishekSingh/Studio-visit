@@ -1,0 +1,43 @@
+/*
+VOICE   Working tool for studio staff: calm, dense, exact.
+IDEA    A swatch card and an issue slip from a textile studio's sampling desk.
+PICTURE The woven swatches themselves: every sample is drawn in its colour and construction.
+COLOUR  Indigo-dye rail, neutral paper ground, marigold as the one sharp accent, madder for danger.
+TYPE    Schibsted Grotesk throughout; tabular numbers in tables.
+*/
+:root {
+  color-scheme: light dark;
+  --indigo: #2f3f86;
+  --indigo-deep: #1f2a5c;
+  --marigold: #e0a526;
+  --madder: #a8323c;
+
+  --bg: light-dark(#f5f5f2, #121419);
+  --paper: light-dark(#ffffff, #1a1d24);
+  --sunk: light-dark(#eeeeea, #22262f);
+  --ink: light-dark(#191b22, #eceef3);
+  --ink-2: light-dark(#5a5e6b, #a3a8b6);
+  --line: light-dark(#e1e1dc, #2e333e);
+  --line-2: light-dark(#cfcfc8, #3a404d);
+  --primary: light-dark(#2f3f86, #8d9cf0);
+  --primary-ink: light-dark(#ffffff, #10142a);
+  --primary-soft: light-dark(#e8eaf6, #232a4b);
+  --focus: light-dark(#e0a526, #f0c050);
+  --ok: light-dark(#2f7d4f, #6fcf97);
+  --ok-soft: light-dark(#e3f2e8, #17301f);
+  --warn: light-dark(#9a6408, #f0c050);
+  --warn-soft: light-dark(#fbf0d8, #33290f);
+  --bad: light-dark(#a8323c, #f08a92);
+  --bad-soft: light-dark(#f8e3e4, #3a1a1d);
+  --part: light-dark(#6a4fb0, #b9a5f0);
+  --part-soft: light-dark(#eee8fa, #2a2340);
+
+  --r-s: 4px; --r-m: 8px; --r-l: 12px;
+  --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px; --sp-5: 24px; --sp-6: 32px;
+  --fs-s: 13px; --fs-b: 15px; --fs-m: 18px; --fs-l: 26px;
+  --shadow: 0 1px 2px rgba(20, 24, 40, .06), 0 4px 16px rgba(20, 24, 40, .06);
+  --font: 'Schibsted Grotesk', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --rail-w: 232px;
+}
+:root[data-theme=light] { color-scheme: light; }
+:root[data-theme=dark] { color-scheme: dark; }

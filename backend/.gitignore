@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+.env
+media/
+.pytest_cache/
+.venv/
+build/ fc_visit_backend.egg-info/

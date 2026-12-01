@@ -1,0 +1,28 @@
+# Whole stack: PostgreSQL, API, email/reminder worker and the web app on http://localhost:8080
+services:
+  db:
+    image: postgres:16
+    environment: {POSTGRES_USER: fcv, POSTGRES_PASSWORD: fcv, POSTGRES_DB: fcvisit}
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck: {test: ["CMD-SHELL", "pg_isready -U fcv"], interval: 5s, retries: 10}
+  api:
+    build: ./backend
+    env_file: ./backend/.env
+    environment:
+      FCV_DATABASE_URL: postgresql+psycopg://fcv:fcv@db:5432/fcvisit
+      FCV_FRONTEND_URL: http://localhost:8080
+    volumes: [media:/app/media]
+    depends_on: {db: {condition: service_healthy}}
+  worker:
+    build: ./backend
+    env_file: ./backend/.env
+    environment: {FCV_DATABASE_URL: "postgresql+psycopg://fcv:fcv@db:5432/fcvisit", FCV_FRONTEND_URL: "http://localhost:8080"}
+    command: >
+      sh -c "while true; do python -m app.jobs send-emails;
+             if [ $$(date +%M) = 00 ]; then python -m app.jobs reminders; fi; sleep 60; done"
+    depends_on: {db: {condition: service_healthy}}
+  web:
+    build: ./frontend
+    ports: ["8080:80"]
+    depends_on: [api]
+volumes: {pgdata: {}, media: {}}
