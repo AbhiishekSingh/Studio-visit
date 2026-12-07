@@ -31,3 +31,8 @@
 .ag-body { border-top: 1px solid var(--line); }
 .ag-body .tbl-wrap { border: 0; border-radius: 0; }
 @media (prefers-reduced-motion: reduce) { .ag-caret { transition: none; } }
+.ag-title { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ag-sub { display: flex; flex-wrap: wrap; gap: 4px 14px; color: var(--ink-2); font-size: var(--fs-s); }
+.ag-meta { white-space: nowrap; }
+.ag-more { padding: 8px 16px; margin: 0; }
+@media (max-width: 640px) { .ag-head { flex-wrap: wrap; } .ag-meta { margin-left: 22px; white-space: normal; } }

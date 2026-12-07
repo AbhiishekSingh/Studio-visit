@@ -157,3 +157,43 @@ def test_settings_validation(api):
     assert sa.put("/settings", {**s, "reminder_days": [7, 3]}).status_code == 422
     assert sa.put("/settings", {**s, "link_days": 10, "reminder_days": [3, 14]}).status_code == 422
     assert sa.ok("put", "/settings", {**s, "link_days": 45})["link_days"] == 45
+
+
+def test_audit_grouped_by_customer_with_filters(api, ids):
+    sa, sm1, sm2 = api("sa"), api("sm1"), api("sm2")
+    c1 = make_customer(sa, "Group Buyer One", "group1@shop.example", "+91 90000 00211", home=ids["studio"]["NOI"])
+    c2 = make_customer(sa, "Group Buyer Two", "group2@shop.example", "+1 212 555 0211", home=ids["studio"]["NYC"])
+    v1 = issue_visit(sm1, c1["id"], ids["studio"]["NOI"], ids["swatch"][40:42])
+    issue_visit(sm2, c2["id"], ids["studio"]["NYC"], ids["swatch"][42:43])
+
+    groups = sa.ok("get", "/audit/customers", params={"limit": 200})["items"]
+    by_name = {g["customer"]["name"]: g for g in groups if g["customer"]}
+    g1 = by_name["Group Buyer One"]
+    assert g1["customer"]["email"] == "group1@shop.example" and g1["customer"]["mobile"]
+    assert groups[-1]["customer"] is None            # sign-ins, settings and jobs come last, in one group
+    # cart changes were written without a customer link; they are still found under the customer
+    rows = sa.ok("get", "/audit", params={"customer_id": g1["customer"]["id"], "limit": 500})["items"]
+    actions = {r["action"] for r in rows}
+    assert {"Visit started", "Sample added", "Checked out and issued", "Email queued"} <= actions
+    assert len(rows) == g1["count"]
+
+    # search by phone digits, email or name finds the customer
+    for q in ("00211", "group1@shop", "Buyer One"):
+        names = [g["customer"]["name"] for g in sa.ok("get", "/audit/customers", params={"q": q})["items"] if g["customer"]]
+        assert names == ["Group Buyer One"], q
+    # studio and person filters
+    noida = sa.ok("get", "/audit/customers", params={"studio_id": str(ids["studio"]["NYC"])})["items"]
+    assert "Group Buyer One" not in {g["customer"]["name"] for g in noida if g["customer"]}
+    people = {p["name"]: p["id"] for p in sa.ok("get", "/audit/people")}
+    mine = sa.ok("get", "/audit", params={"customer_id": g1["customer"]["id"], "user_id": people["Arjun Batra"]})["items"]
+    assert mine and all(r["actor"] == "Arjun Batra" for r in mine)
+    # date range: nothing tomorrow
+    tomorrow = (today() + timedelta(days=1)).isoformat()
+    assert sa.ok("get", "/audit/customers", params={"date_from": tomorrow})["items"] == []
+    assert sa.get("/audit/customers", params={"date_from": tomorrow, "date_to": today().isoformat()}).status_code == 422
+
+    # a manager only sees customers of their own studios
+    sm_names = {g["customer"]["name"] for g in sm1.ok("get", "/audit/customers", params={"limit": 200})["items"] if g["customer"]}
+    assert "Group Buyer One" in sm_names and "Group Buyer Two" not in sm_names
+    assert sm1.get("/audit", params={"studio_id": str(ids["studio"]["NYC"])}).status_code == 403
+    assert v1["no"]

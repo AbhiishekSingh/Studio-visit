@@ -100,8 +100,24 @@ def pending(date_from: date | None = None, date_to: date | None = None, studio_i
 
 
 # ---- audit ----
+def _audit_filters(entity: str = "", q: str = "", user_id: uuid.UUID | None = None, entity_id: str = "",
+                   studio_id: uuid.UUID | None = None, date_from: date | None = None, date_to: date | None = None,
+                   customer_id: str = "") -> reports.AuditFilters:
+    return reports.AuditFilters(entity, q, user_id, entity_id, studio_id, date_from, date_to, customer_id)
+
+
 @router.get("/audit", tags=["audit"])
-def audit(entity: str = "", q: str = "", user_id: uuid.UUID | None = None, entity_id: str = "", limit: int = 100, offset: int = 0,
-          c: Ctx = Depends(ready_ctx)):
-    rows, total = reports.audit_trail(c, entity, q, user_id, entity_id, limit, offset)
+def audit(f: reports.AuditFilters = Depends(_audit_filters), limit: int = 100, offset: int = 0, c: Ctx = Depends(ready_ctx)):
+    rows, total = reports.audit_trail(c, f, limit, offset)
     return {"items": [serial.audit_row(a) for a in rows], "total": total}
+
+
+@router.get("/audit/customers", tags=["audit"])
+def audit_customers(f: reports.AuditFilters = Depends(_audit_filters), limit: int = 50, offset: int = 0, c: Ctx = Depends(ready_ctx)):
+    items, total = reports.audit_customers(c, f, limit, offset)
+    return {"items": items, "total": total}
+
+
+@router.get("/audit/people", tags=["audit"])
+def audit_people(c: Ctx = Depends(ready_ctx)):
+    return reports.audit_actors(c)
