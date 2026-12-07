@@ -192,3 +192,51 @@ def test_visit_list_filters_and_paging(api, ids):
     assert len(page["items"]) == 1 and page["total"] >= 1
     assert sm.ok("get", "/visits", params={"q": v["issue"]["no"]})["items"][0]["id"] == v["id"]
     assert sm.get("/visits", params={"studio_id": str(ids["studio"]["NYC"])}).status_code == 403
+
+
+def _draft(a, customer_id, studio_id, samples):
+    v = a.ok("post", "/visits", {"customer_id": customer_id, "studio_id": str(studio_id), "visit_date": today().isoformat(),
+                                  "purpose": "Seasonal sourcing", "alert_acknowledged": True, "override_reason": "x", "open_draft_ack": True})
+    for s in samples:
+        v = a.ok("post", f"/visits/{v['id']}/lines", {"sample_id": str(s)})
+    return v
+
+
+def test_drafts_page_filters_and_scope(api, ids):
+    sa, sm1, sm2 = api("sa"), api("sm1"), api("sm2")
+    c1 = make_customer(sa, "Draft Buyer Noida", "draft-noida@shop.example", "+91 90000 00311", home=ids["studio"]["NOI"])
+    c2 = make_customer(sa, "Draft Buyer Surat", "draft-surat@shop.example", "+91 90000 00312", home=ids["studio"]["SUR"])
+    c3 = make_customer(sa, "Draft Buyer NY", "draft-ny@shop.example", "+1 212 555 0313", home=ids["studio"]["NYC"])
+    d1 = _draft(sm1, c1["id"], ids["studio"]["NOI"], ids["swatch"][43:45])
+    d2 = _draft(sm1, c2["id"], ids["studio"]["SUR"], ids["swatch"][45:46])
+    d3 = _draft(sm2, c3["id"], ids["studio"]["NYC"], ids["swatch"][46:47])
+    sm1.ok("post", f"/visits/{d2['id']}/cancel", {"reason": "Duplicate visit"})
+    issued = issue_visit(sm1, c1["id"], ids["studio"]["NOI"], ids["swatch"][47:48])
+
+    def nos(a, **params):
+        return [r["no"] for r in a.ok("get", "/visits/drafts", params={"limit": 200, **params})["items"]]
+
+    mine = nos(sm1)
+    assert d1["no"] in mine and d2["no"] not in mine and issued["no"] not in mine   # open drafts only, no issued visits
+    assert d3["no"] not in mine                                                       # New York is not Arjun's studio
+    assert d2["no"] in nos(sm1, state="cancelled") and d1["no"] not in nos(sm1, state="cancelled")
+    assert {d1["no"], d2["no"]} <= set(nos(sm1, state="all"))
+    row = sm1.ok("get", "/visits/drafts", params={"q": "draft-noida@shop"})["items"]
+    assert [r["no"] for r in row] == [d1["no"]]
+    assert row[0]["customer"]["mobile"] and row[0]["lines"] == 2 and row[0]["last_change_at"]
+    assert nos(sm1, q="00311") == [d1["no"]]                                          # phone digits
+    assert nos(sm1, studio_id=str(ids["studio"]["SUR"])) == []
+    assert sm1.get("/visits/drafts", params={"studio_id": str(ids["studio"]["NYC"])}).status_code == 403
+    people = {p["name"]: p["id"] for p in sm1.ok("get", "/visits/drafts/people")}
+    assert "Arjun Batra" in people and "Emily Carter" not in people
+    assert d1["no"] in nos(sm1, person_id=people["Arjun Batra"])
+    assert nos(sm1, idle_days=7) == [] or d1["no"] not in nos(sm1, idle_days=7)       # just touched, so not idle
+    clock.shift(days=10)
+    try:
+        assert d1["no"] in nos(sm1, idle_days=7)
+    finally:
+        clock.shift(reset=True)
+    tomorrow = (today() + timedelta(days=1)).isoformat()
+    assert nos(sm1, date_from=tomorrow) == []
+    assert sm1.get("/visits/drafts", params={"state": "bogus"}).status_code == 422
+    assert d3["no"] in nos(sa)

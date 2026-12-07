@@ -8,6 +8,7 @@ const NAV: { to: string; label: string; icon: string; perm?: string; hideFor?: s
   { to: "/", label: "Today", icon: "home", perm: "studio.view" },
   { to: "/new-visit", label: "Start a visit", icon: "plus", perm: "visit.create" },
   { to: "/visits", label: "Studio visits", icon: "list", perm: "studio.view" },
+  { to: "/drafts", label: "Drafts", icon: "edit", perm: "studio.view" },
   { to: "/dd", label: "D&D", icon: "truck", perm: "dd.view" },
   { to: "/customers", label: "Customers", icon: "users", perm: "customers.view" },
   { to: "/catalogue", label: "Catalogue", icon: "grid", perm: "catalogue.view" },

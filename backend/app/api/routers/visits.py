@@ -113,6 +113,19 @@ def start(body: StartIn, c: Ctx = Depends(ready_ctx)):
     return _v(c, v)
 
 
+@router.get("/drafts")
+def drafts(state: str = "open", studio_id: uuid.UUID | None = None, person_id: uuid.UUID | None = None, date_from: date | None = None,
+           date_to: date | None = None, q: str = "", idle_days: int | None = None, sort: str = "recent", limit: int = 50, offset: int = 0,
+           c: Ctx = Depends(ready_ctx)):
+    rows, total = svc.list_drafts(c, state, studio_id, person_id, date_from, date_to, q, idle_days, sort, limit, offset)
+    return {"items": [serial.draft_row(v) for v in rows], "total": total}
+
+
+@router.get("/drafts/people")
+def draft_people(c: Ctx = Depends(ready_ctx)):
+    return svc.draft_people(c)
+
+
 @router.get("/{visit_id}")
 def get(visit_id: uuid.UUID, c: Ctx = Depends(ready_ctx)):
     return _v(c, svc.get_visit(c, visit_id, view=True))

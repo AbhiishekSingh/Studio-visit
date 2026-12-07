@@ -13,6 +13,7 @@ import { StartVisit } from "./pages/StartVisit";
 import { Today } from "./pages/Today";
 import { VisitPage } from "./pages/Visit";
 import { Visits } from "./pages/Visits";
+import { Drafts } from "./pages/Drafts";
 
 function NotFound() {
   return <div className="empty big"><h2>Page not found</h2><p className="muted">Check the address, or use the menu.</p></div>;
@@ -35,6 +36,7 @@ export default function App() {
         <Route path="/" element={home} />
         <Route path="/new-visit" element={<StartVisit />} />
         <Route path="/visits" element={<Visits />} />
+        <Route path="/drafts" element={<Drafts />} />
         <Route path="/visit/:id" element={<VisitPage />} />
         <Route path="/customers" element={<Customers />} />
         <Route path="/customers/:id" element={<CustomerPage />} />

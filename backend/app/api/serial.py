@@ -74,6 +74,16 @@ def visit_row(v: Visit) -> dict:
             "last_edited_at": _dt(v.last_edited_at), "saved_at": _dt(v.saved_at), "version": v.version}
 
 
+def draft_row(v: Visit) -> dict:
+    out = visit_row(v)
+    c = v.customer
+    last = v.last_edited_at or v.saved_at or v.created_at
+    out.update({"customer": {"id": str(c.id), "code": c.code, "name": c.name, "company": c.company, "email": c.email, "mobile": c.mobile},
+                "created_at": _dt(v.created_at), "last_change_at": _dt(last), "contact": v.contact,
+                "cancel": {"reason": v.cancel_reason, "at": _dt(v.cancelled_at), "by": v.cancelled_by_name} if v.cancelled_at else None})
+    return out
+
+
 def visit(v: Visit, ctx: Ctx) -> dict:
     out = visit_row(v)
     out.update({"contact": v.contact, "remarks": v.remarks, "line_items": [line(l) for l in v.lines], "override": v.override,

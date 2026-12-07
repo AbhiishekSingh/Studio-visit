@@ -41,3 +41,10 @@
 .cart-a { grid-template-columns: auto 1fr; padding: var(--sp-3) var(--sp-4); border-top: 1px solid var(--line); }
 .cart-a .btn { width: 100%; white-space: nowrap; }
 .cl { padding: 10px var(--sp-4); align-items: center; }
+
+/* Drafts page: whole row opens the draft's details */
+.tbl tbody tr.row-open { cursor: pointer; }
+.tbl tbody tr.row-open:hover > td { background: var(--sunk); }
+.tbl tbody tr.row-open:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+.draft-d .dd-h { font-size: 15px; margin: var(--sp-4) 0 var(--sp-2); }
+.draft-d .facts { padding: var(--sp-3) var(--sp-4); margin-bottom: 0; }

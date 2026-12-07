@@ -116,6 +116,72 @@ def list_visits(ctx: Ctx, status: str = "", studio_id: uuid.UUID | None = None, 
     return rows[offset:offset + limit], len(rows)
 
 
+# ---------------- drafts page ----------------
+DRAFT_STATES = {"open": ("Draft",), "cancelled": ("Cancelled",), "all": ("Draft", "Cancelled")}
+DRAFT_SORTS = ("recent", "oldest", "visit_date")
+
+
+def _last_change():
+    from sqlalchemy import func
+    return func.coalesce(Visit.last_edited_at, Visit.saved_at, Visit.created_at)
+
+
+def _draft_query(ctx: Ctx, state: str, studio_id: uuid.UUID | None, person_id: uuid.UUID | None,
+                 date_from: date | None, date_to: date | None, q: str, idle_days: int | None):
+    ctx.require("studio.view")
+    if state not in DRAFT_STATES:
+        raise Invalid("Unknown draft state.")
+    if date_from and date_to and date_from > date_to:
+        raise Invalid("The From date is after the To date.")
+    ids = ctx.studio_ids()
+    if studio_id:
+        if studio_id not in ids:
+            raise Denied("You are not assigned to this studio.")
+        ids = [studio_id]
+    stmt = (select(Visit).join(Customer, Visit.customer_id == Customer.id)
+            .where(Visit.studio_id.in_(ids), Visit.status.in_(DRAFT_STATES[state])))
+    if person_id:
+        stmt = stmt.where((Visit.created_by_id == person_id) | (Visit.last_edited_by_id == person_id))
+    if date_from:
+        stmt = stmt.where(Visit.visit_date >= date_from)
+    if date_to:
+        stmt = stmt.where(Visit.visit_date <= date_to)
+    if idle_days:
+        stmt = stmt.where(_last_change() < clock.now() - timedelta(days=idle_days))
+    if q.strip():
+        like = f"%{q.strip()}%"
+        digits = "".join(ch for ch in q if ch.isdigit())
+        cond = (Visit.no.ilike(like) | Visit.purpose.ilike(like) | Visit.created_by_name.ilike(like) | Customer.name.ilike(like)
+                | Customer.company.ilike(like) | Customer.email.ilike(like) | Customer.mobile.ilike(like) | Customer.code.ilike(like))
+        if len(digits) >= 4:
+            cond = cond | Customer.mobile_norm.like(f"%{digits}%")
+        stmt = stmt.where(cond)
+    return stmt
+
+
+def list_drafts(ctx: Ctx, state: str = "open", studio_id: uuid.UUID | None = None, person_id: uuid.UUID | None = None,
+                date_from: date | None = None, date_to: date | None = None, q: str = "", idle_days: int | None = None,
+                sort: str = "recent", limit: int = 50, offset: int = 0) -> tuple[list[Visit], int]:
+    """Drafts (and, on request, cancelled drafts) at the user's studios, with the Drafts page filters."""
+    from sqlalchemy import func
+    stmt = _draft_query(ctx, state, studio_id, person_id, date_from, date_to, q, idle_days)
+    total = ctx.db.scalar(select(func.count()).select_from(stmt.subquery()))
+    order = {"recent": (_last_change().desc(),), "oldest": (_last_change().asc(),),
+             "visit_date": (Visit.visit_date.desc(), Visit.created_at.desc())}.get(sort if sort in DRAFT_SORTS else "recent")
+    return list(ctx.db.scalars(stmt.order_by(*order).limit(max(1, min(limit, 200))).offset(offset))), total
+
+
+def draft_people(ctx: Ctx) -> list[dict]:
+    """Everyone who started or last changed a draft at the user's studios, for the person filter."""
+    ctx.require("studio.view")
+    from app.models import User
+    ids = ctx.studio_ids()
+    q = select(Visit.created_by_id, Visit.last_edited_by_id).where(Visit.studio_id.in_(ids), Visit.status.in_(("Draft", "Cancelled")))
+    uids = {u for row in ctx.db.execute(q) for u in row if u}
+    users = ctx.db.scalars(select(User).where(User.id.in_(uids))) if uids else []
+    return sorted(({"id": str(u.id), "name": u.name} for u in users), key=lambda x: x["name"])
+
+
 # ---------------- pending feedback alert ----------------
 def pending_for(ctx: Ctx, customer_id: uuid.UUID) -> dict:
     """Feedback still pending for this customer across ALL studios. Lines at studios the user cannot see
