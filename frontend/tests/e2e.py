@@ -125,6 +125,12 @@ with sync_playwright() as pw:
     p.wait_for_selector(".cl")
     check("cart survives a page reload (session refreshed from cookie)", p.locator(".cl").count() == 2)
     p.screenshot(path=f"{SHOTS}/03-workspace.png", full_page=True)
+    p.locator(".cart").screenshot(path=f"{SHOTS}/03b-cart.png")
+    cart_txt = p.locator(".cart").inner_text()
+    check("cart has no step/max or 'not saved' text", "steps of" not in cart_txt and "Not saved yet" not in cart_txt and "saved" in cart_txt)
+    b1, b2 = p.get_by_role("button", name="Save draft").bounding_box(), p.get_by_role("button", name="Review and issue").bounding_box()
+    check("cart buttons sit in one row and are small", abs(b1["y"] - b2["y"]) < 2 and b1["height"] <= 34 and b2["height"] <= 34)
+    check("visit page has no Activity tab", p.get_by_role("tab", name="Activity").count() == 0 and p.locator(".tabs >> text=Activity").count() == 0)
 
     p.get_by_role("button", name="Review and issue").click()
     p.wait_for_selector(".modal >> text=Issue samples")
@@ -321,6 +327,10 @@ with sync_playwright() as pw:
     heads = p.locator(".ag-list").inner_text()
     check("manager sees the Audit trail page", "Neha Kapoor" in heads and "Checked out and issued" in heads)
     check("manager audit hides New York customers and D&D activity", "Daniel Brooks" not in heads and "DD-" not in heads)
+    p.get_by_role("link", name="Customers").click()
+    p.locator("text=Neha Kapoor").first.click()
+    p.wait_for_selector("text=Studio samples issued")
+    check("customer page has no Activity tab", p.locator(".tabs >> text=Activity").count() == 0)
     ctx.close()
 
     # ---------------- mobile layout smoke ----------------

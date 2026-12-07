@@ -8,7 +8,7 @@ import { Badge, Btn, Callout, DDStatus, Empty, Field, FormModal, Icon, LoadError
 import { useAuth } from "../lib/auth";
 import { BL_CATS } from "../lib/constants";
 import { fmtDate, qtyFmt } from "../lib/format";
-import { AuditTable, EmailTable } from "./Visit";
+import { EmailTable } from "./Visit";
 
 const LIMIT = 50;
 
@@ -75,8 +75,7 @@ export function CustomerPage() {
     if (c.emails) tabs.push(["emails", `Emails (${c.emails.length})`]);
   }
   if (isDD) tabs.push(["dd", `D&D engagements (${c.dd_engagements!.length})`]);
-  tabs.push(["activity", `Activity (${c.activity.length})`]);
-  const t = tab && tabs.some(([k]) => k === tab) ? tab : tabs[0][0];
+  const t = tab && tabs.some(([k]) => k === tab) ? tab : tabs[0]?.[0];
   const got = c.samples_issued?.filter((l) => l.feedback.status === "Received").length || 0;
   return (
     <>
@@ -102,7 +101,7 @@ export function CustomerPage() {
           <div className={`fig-i ${c.pending?.expired ? "is-bad" : ""}`}><b>{c.pending?.expired || 0}</b><span>link ended, no feedback</span></div>
         </div>
       )}
-      <Tabs tabs={tabs} value={t} onChange={setTab} />
+      {tabs.length > 0 && <Tabs tabs={tabs} value={t} onChange={setTab} />}
       {t === "samples" && (c.samples_issued!.length ? (
         <div className="tbl-wrap"><table className="tbl stack"><thead><tr><th>Issued</th><th>Issue</th><th>Studio</th><th>Sample</th><th className="num">Qty</th><th>Feedback</th><th>Rating</th><th>Interest</th><th>Comment</th></tr></thead>
           <tbody>{c.samples_issued!.map((l) => (
@@ -125,7 +124,6 @@ export function CustomerPage() {
             <tr key={e.id}><td data-l="Engagement"><Link to={`/dd/${e.id}`}>{e.no}</Link></td><td data-l="Date">{fmtDate(e.date)}</td><td data-l="Type">{e.type}</td>
               <td className="num" data-l="Samples">{e.samples}</td><td data-l="Dispatch">{e.courier ? `${e.courier} ${e.tracking_no}` : <span className="muted">–</span>}</td><td data-l="Status"><Badge text={e.status} /></td></tr>))}
           </tbody></table></div>) : <Empty>No D&amp;D engagements yet.</Empty>)}
-      {t === "activity" && <AuditTable rows={c.activity} />}
       {edit && <CustomerForm customer={c} onClose={() => setEdit(false)} onSaved={() => r.reload()} />}
       {bl && <BlacklistDialog c={c} onClose={() => setBl(false)} onDone={() => r.reload()} />}
     </>

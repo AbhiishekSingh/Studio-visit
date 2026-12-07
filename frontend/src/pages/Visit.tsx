@@ -9,7 +9,7 @@ import {
 } from "../components/ui";
 import { useAuth } from "../lib/auth";
 import { CANCEL_REASONS, CHANNELS, INTERESTS } from "../lib/constants";
-import { fmtDate, fmtDateTime, qtyFmt } from "../lib/format";
+import { fmtDate, fmtDateTime, fmtTime, qtyFmt } from "../lib/format";
 
 export function VisitPage() {
   const { id } = useParams();
@@ -115,16 +115,15 @@ function Workspace({ v, set, reload }: { v: Visit; set: (v: Visit) => void; relo
         )}
       </div>
       <aside className={`cart ${cartOpen ? "open" : ""}`} aria-label="Cart">
-        <header className="cart-h"><h2>Cart</h2><span className="muted">{v.line_items.length} line{v.line_items.length === 1 ? "" : "s"}</span>
+        <header className="cart-h"><h2>Cart</h2><span className="muted sm">{v.line_items.length} line{v.line_items.length === 1 ? "" : "s"}{v.saved_at && ` · saved ${fmtTime(v.saved_at)}`}</span>
           <button className="icon-btn cart-close" aria-label="Close cart" onClick={() => setCartOpen(false)}><Icon n="x" /></button></header>
         <div className="cart-l">
           {v.line_items.length ? v.line_items.map((l) => <CartLine key={l.id} l={l} onQty={(q) => setQty(l, q)} onRemove={() => remove(l)} />)
             : <div className="empty sm"><p className="muted">Add samples from the gallery.</p></div>}
         </div>
-        <div className="cart-meta muted sm">{v.saved_at ? `Draft saved ${fmtDateTime(v.saved_at)}` : "Not saved yet. Lines are kept as you add them."}</div>
         <div className="cart-a">
-          <button className="btn primary block" disabled={!v.line_items.length} onClick={() => setCheckout(true)}>Review and issue</button>
-          <Btn kind="block" disabled={!v.line_items.length} onClick={() => run(() => post<Visit>(`/visits/${v.id}/save`, { version: v.version }), "Draft saved.")}>Save draft</Btn>
+          <Btn kind="sm" disabled={!v.line_items.length} onClick={() => run(() => post<Visit>(`/visits/${v.id}/save`, { version: v.version }), "Draft saved.")}>Save draft</Btn>
+          <button className="btn primary sm" disabled={!v.line_items.length} onClick={() => setCheckout(true)}>Review and issue</button>
         </div>
       </aside>
       {checkout && <CheckoutDialog v={v} onClose={() => setCheckout(false)} onDone={(nv) => { set(nv); toast(`Issued as ${nv.issue!.no}. The summary email is on its way.`); }} />}
@@ -140,7 +139,7 @@ function CartLine({ l, onQty, onRemove }: { l: Line; onQty: (q: string) => void;
   const max = Number(l.max_qty) || Infinity;
   return (
     <div className="cl">
-      <div className="cl-n"><b>{l.code}</b> {l.name}<div className="muted sm">{l.type} · steps of {qtyFmt(l.step)}, max {qtyFmt(l.max_qty, l.unit)}</div>
+      <div className="cl-n" title={`${l.type} · steps of ${qtyFmt(l.step)}, max ${qtyFmt(l.max_qty, l.unit)}`}><b>{l.code}</b> {l.name}
         {!l.sample_active && <div className="bad-t sm">No longer active. Remove it before issuing.</div>}</div>
       <div className="step">
         <button className="icon-btn sm" aria-label="Decrease" disabled={Number(l.qty) <= step} onClick={() => onQty(String(Number(l.qty) - step))}><Icon n="minus" /></button>
@@ -207,7 +206,6 @@ function IssuedVisit({ v, set }: { v: Visit; set: (v: Visit) => void; reload: ()
   const linkOpen = issue?.link.state === "open";
   const tabs: [string, string][] = [["samples", `Samples & feedback (${v.line_items.length})`]];
   if (issue) tabs.push(["note", "Issue note"], ["emails", "Emails"]);
-  tabs.push(["activity", "Activity"]);
 
   const copyLink = async () => {
     const r = await get<{ url: string }>(`/visits/${v.id}/link`);
@@ -259,7 +257,6 @@ function IssuedVisit({ v, set }: { v: Visit; set: (v: Visit) => void; reload: ()
       )}
       {tab === "note" && issue && <IssueNote v={v} />}
       {tab === "emails" && <VisitEmails v={v} />}
-      {tab === "activity" && <Activity url={`/visits/${v.id}/activity`} />}
       {fbLine && <StaffFeedback title={`Feedback for ${fbLine.code}`} onClose={() => setFbLine(null)}
         submit={async (b) => { set(await post<Visit>(`/visits/${v.id}/lines/${fbLine.id}/feedback`, b)); toast("Feedback recorded."); }} />}
       {dialog === "correct" && <CorrectDialog v={v} onClose={() => setDialog("")} onDone={(nv) => { set(nv); toast(`Corrected. Issue note is now version ${nv.issue!.version}.`); }} />}

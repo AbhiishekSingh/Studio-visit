@@ -13,6 +13,10 @@ export function fmtDate(s?: string | null): string {
 export function fmtDateTime(s?: string | null): string {
   return s ? dtFmt.format(new Date(s)) : "–";
 }
+export function fmtTime(s?: string | null): string {
+  return s ? new Date(s).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: false }) : "";
+}
+
 export function qtyFmt(q: string | number, unit?: string): string {
   const n = Number(q);
   const t = Number.isInteger(n) ? String(n) : String(+n.toFixed(2));

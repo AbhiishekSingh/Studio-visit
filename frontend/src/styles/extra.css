@@ -36,3 +36,8 @@
 .ag-meta { white-space: nowrap; }
 .ag-more { padding: 8px 16px; margin: 0; }
 @media (max-width: 640px) { .ag-head { flex-wrap: wrap; } .ag-meta { margin-left: 22px; white-space: normal; } }
+
+/* Compact cart: one line per sample, actions side by side */
+.cart-a { grid-template-columns: auto 1fr; padding: var(--sp-3) var(--sp-4); border-top: 1px solid var(--line); }
+.cart-a .btn { width: 100%; white-space: nowrap; }
+.cl { padding: 10px var(--sp-4); align-items: center; }
