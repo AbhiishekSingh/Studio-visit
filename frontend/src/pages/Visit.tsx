@@ -448,14 +448,14 @@ export function Activity({ url, rows }: { url?: string; rows?: AuditRow[] }) {
   return <AuditTable rows={r.data} />;
 }
 
-export function AuditTable({ rows }: { rows: AuditRow[] }) {
+export function AuditTable({ rows, hideWho = false }: { rows: AuditRow[]; hideWho?: boolean }) {
   if (!rows.length) return <Empty>No activity yet.</Empty>;
   return (
     <div className="tbl-wrap audit"><table className="tbl stack">
-      <thead><tr><th>When</th><th>Who</th><th>Record</th><th>Action</th><th>Detail</th></tr></thead>
+      <thead><tr><th>When</th>{!hideWho && <th>Who</th>}<th>Record</th><th>Action</th><th>Detail</th></tr></thead>
       <tbody>{rows.map((a) => (
         <tr key={a.id}>
-          <td className="nowrap" data-l="When">{fmtDateTime(a.at)}</td><td data-l="Who">{a.actor}</td><td data-l="Record">{a.entity} {a.ref}</td>
+          <td className="nowrap" data-l="When">{fmtDateTime(a.at)}</td>{!hideWho && <td data-l="Who">{a.actor}</td>}<td data-l="Record">{a.entity} {a.ref}</td>
           <td data-l="Action"><b>{a.action}</b></td>
           <td className="wrap" data-l="Detail">{a.detail}
             {(a.before || a.after) && <details><summary className="muted sm">Changes</summary>

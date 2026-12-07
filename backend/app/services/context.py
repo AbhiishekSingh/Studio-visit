@@ -26,7 +26,7 @@ PERMS: dict[str, tuple[str, ...]] = {
     "feedback.record": ("SA", "STA", "SM"),
     "comms.view": ("SA", "STA"),
     "comms.retry": ("SA", "STA"),
-    "audit.view": ("SA", "STA"),
+    "audit.view": ("SA", "STA", "SM"),
     "reports.view": ("SA", "STA", "SM"),
     "settings.view": ("SA", "STA", "SM", "DD"),
     "settings.edit": ("SA",),

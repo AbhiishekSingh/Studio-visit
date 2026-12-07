@@ -94,10 +94,14 @@ def pending_feedback(ctx: Ctx, date_from=None, date_to=None, studio_id=None) -> 
 
 def audit_trail(ctx: Ctx, entity: str = "", q: str = "", user_id: uuid.UUID | None = None, entity_id: str = "",
                 limit: int = 100, offset: int = 0) -> tuple[list[AuditLog], int]:
-    """Studio Admins see Studio and admin activity for their studios; D&D entries only for Super Admin."""
+    """Super Admin sees everything. Studio Admins see Studio, admin and sign-in activity (no D&D).
+    Studio Managers see Studio activity for their assigned studios only, plus their own actions."""
     ctx.require("audit.view")
     stmt = select(AuditLog)
-    if ctx.role != "SA":
+    if ctx.role == "SM":
+        stmt = stmt.where(AuditLog.scope != "dd",
+                          or_(AuditLog.studio_id.in_(ctx.studio_ids()), AuditLog.user_id == ctx.user.id))
+    elif ctx.role != "SA":
         stmt = stmt.where(AuditLog.scope.in_(("studio", "admin", "auth")),
                           or_(AuditLog.studio_id.is_(None), AuditLog.studio_id.in_(ctx.studio_ids())))
     if entity:

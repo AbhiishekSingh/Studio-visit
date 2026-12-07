@@ -71,7 +71,7 @@ with sync_playwright() as pw:
     p.wait_for_selector("h1:has-text('Today')")
     check("manager lands on Today", p.get_by_role("heading", name="Today").is_visible())
     nav = p.locator("nav").inner_text()
-    check("manager menu has no D&D or admin items", "D&D" not in nav and "Studios & users" not in nav and "Audit" not in nav, nav)
+    check("manager menu has Audit trail but no D&D or admin items", "D&D" not in nav and "Studios & users" not in nav and "Audit trail" in nav, nav)
     p.screenshot(path=f"{SHOTS}/01-today.png", full_page=True)
 
     p.get_by_role("link", name="Customers").click()
@@ -225,6 +225,16 @@ with sync_playwright() as pw:
         p.get_by_role("button", name="Export CSV").click()
     check("report CSV downloads through the authenticated client", dl.value.suggested_filename.endswith(".csv"))
     p.get_by_role("link", name="Audit trail").click()
+    p.wait_for_selector(".ag-head")
+    check("audit trail starts grouped by person, collapsed", p.locator(".ag-head").count() > 1 and p.locator(".ag-body").count() == 0)
+    p.locator(".ag-head", has_text="Rohan Mehta").click()
+    p.wait_for_selector(".ag-body table.tbl")
+    check("opening one person shows only their entries", p.locator(".ag-body").count() == 1 and "Administrative correction" in p.locator(".ag-body").inner_text())
+    p.get_by_role("button", name="Expand all").click()
+    check("expand all opens every person", p.locator(".ag-body").count() == p.locator(".ag-head").count())
+    p.get_by_role("button", name="Collapse all").click()
+    check("collapse all closes them", p.locator(".ag-body").count() == 0)
+    p.get_by_label("View").select_option("time")
     p.wait_for_selector("table.tbl")
     check("audit trail lists the correction", "Administrative correction" in p.locator("table.tbl").inner_text())
     p.get_by_role("button", name="Rohan Mehta").click() if p.get_by_role("button", name="Rohan Mehta").count() else p.locator(".who-btn").click()
@@ -283,6 +293,21 @@ with sync_playwright() as pw:
     m.get_by_role("button", name="Create engagement").click()
     p.wait_for_selector(".modal .callout.bad >> nth=1")
     check("server refuses the blacklisted engagement", "blacklisted" in m.inner_text().lower())
+    ctx.close()
+
+    # ---------------- studio manager audit trail ----------------
+    ctx, p = newpage(b)
+    login(p, "arjun.batra@example.com")
+    p.get_by_role("link", name="Audit trail").click()
+    p.wait_for_selector(".ag-head")
+    p.screenshot(path=f"{SHOTS}/09-manager-audit-collapsed.png", full_page=True)
+    p.locator(".ag-head", has_text="Arjun Batra").click()
+    p.wait_for_selector(".ag-body table.tbl")
+    p.screenshot(path=f"{SHOTS}/10-manager-audit-open.png", full_page=True)
+    p.get_by_role("button", name="Expand all").click() if p.get_by_role("button", name="Expand all").count() else None
+    txt = p.locator(".ag-list").inner_text()
+    check("manager sees the Audit trail page", "Checked out and issued" in txt or "Sample added" in txt)
+    check("manager audit hides New York and D&D activity", "V-NYC" not in txt and "DD-" not in txt)
     ctx.close()
 
     # ---------------- mobile layout smoke ----------------

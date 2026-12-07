@@ -121,7 +121,22 @@ def test_studio_admin_audit_excludes_dd(api, ids):
     dd.ok("post", "/dd/engagements", {"customer_id": c["id"], "date": today().isoformat(), "type": "Customer visit"})
     rows = sta.ok("get", "/audit", params={"limit": 500})["items"]
     assert not any(r["entity"] == "D&D" for r in rows)
-    assert api("sm1").get("/audit").status_code == 403
+
+
+def test_studio_manager_audit_scoped_to_own_studios(api, ids):
+    sa, sm1, sm2 = api("sa"), api("sm1"), api("sm2")
+    c1 = make_customer(sa, "Noida Audit Buyer", "noida-audit@shop.example", "+91 90000 00107", home=ids["studio"]["NOI"])
+    c2 = make_customer(sa, "NY Audit Buyer", "ny-audit@shop.example", "+1 212 555 0107", home=ids["studio"]["NYC"])
+    v1 = issue_visit(sm1, c1["id"], ids["studio"]["NOI"], ids["swatch"][30:31])
+    v2 = issue_visit(sm2, c2["id"], ids["studio"]["NYC"], ids["swatch"][31:32])
+    dd = api("dd1")
+    dd.ok("post", "/dd/engagements", {"customer_id": c1["id"], "date": today().isoformat(), "type": "Customer visit"})
+    rows = sm1.ok("get", "/audit", params={"limit": 500})["items"]
+    refs = {r["ref"] for r in rows}
+    assert v1["no"] in refs                      # own studio's visit is visible
+    assert v2["no"] not in refs                  # another studio's visit is not
+    assert not any(r["entity"] in ("D&D", "Courier") for r in rows)
+    assert not any(r["entity"] == "User" and r["actor"] != "Arjun Batra" for r in rows)
 
 
 def test_reports_scope_and_csv(api, ids):
