@@ -4,7 +4,7 @@ import { ApiError, get, post } from "../api/client";
 import type { Customer, PendingAlert, Settings, Studio, Visit } from "../api/types";
 import { CustomerForm } from "../components/CustomerForm";
 import { PageHead } from "../components/Layout";
-import { Callout, DDStatus, ErrorBox, errText, Field, Icon, Modal, useLoad } from "../components/ui";
+import { Callout, DDStatus, ErrorBox, errText, Field, Icon, Loading, Modal, useLoad } from "../components/ui";
 import { useAuth } from "../lib/auth";
 import { PURPOSES } from "../lib/constants";
 import { fmtDate, todayIso } from "../lib/format";
@@ -73,14 +73,14 @@ export function StartVisit() {
     } finally { setBusy(false); }
   };
 
-  if (!masters.data) return <div className="empty"><p className="muted">Loading…</p></div>;
+  if (!masters.data) return <Loading />;
   const needReason = masters.data.settings.require_override_reason;
   return (
     <>
       <PageHead title="Start a visit" sub="Pick the customer first. You will see any samples still awaiting their feedback before you select new ones." />
-      <div className="cols">
-        <section className="panel pad">
-          <h2>1. Customer</h2>
+      <div className="sv-g">
+        <section className="panel">
+          <div className={`sv-step ${picked ? "done" : ""}`}><span className="sv-n">{picked ? <Icon n="check" /> : 1}</span><h2>Customer</h2></div>
           {!picked ? (
             <>
               <div className="search-in"><Icon n="search" /><input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Name, company, email or mobile" aria-label="Search customers" autoFocus /></div>
@@ -121,8 +121,8 @@ export function StartVisit() {
             </div>
           )}
         </section>
-        <section className="panel pad">
-          <h2>2. Visit</h2>
+        <section className="panel">
+          <div className={`sv-step ${picked ? "" : "wait"}`}><span className="sv-n">2</span><h2>Visit details</h2></div>
           <ErrorBox messages={errs} />
           <Field label="Studio" req>
             <select value={studioId} onChange={(e) => setStudioId(e.target.value)}>

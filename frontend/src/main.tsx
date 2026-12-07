@@ -4,6 +4,7 @@ import { BrowserRouter } from "react-router-dom";
 import App from "./App";
 import { ToastProvider } from "./components/ui";
 import { AuthProvider } from "./lib/auth";
+import "@fontsource-variable/inter";
 import "./styles/variables.css";
 import "./styles/app.css";
 import "./styles/extra.css";

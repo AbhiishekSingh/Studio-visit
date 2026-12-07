@@ -1,8 +1,11 @@
 import { useState } from "react";
 import { post } from "../api/client";
-import { BrandMark, ErrorBox, errText, useToast } from "../components/ui";
+import { BrandMark, ErrorBox, errText, Swatch, useToast } from "../components/ui";
 import { PageHead } from "../components/Layout";
 import { useAuth } from "../lib/auth";
+
+const CLOTH: [string, string][] = [["#2f3c9e", "twill"], ["#c8a24a", "satin"], ["#7d8f69", "plain"], ["#b4363f", "twill"], ["#e9e4da", "knit"],
+  ["#3d6f8e", "plain"], ["#d9b8a0", "satin"], ["#5b3a5e", "twill"], ["#9fb7c9", "knit"], ["#dc9b1c", "plain"]];
 
 export function Login() {
   const { login, notice } = useAuth();
@@ -12,6 +15,17 @@ export function Login() {
   const [errs, setErrs] = useState<string[]>([]);
   return (
     <div className="signin">
+      <aside className="si-art" aria-hidden="true">
+        <div className="brand"><BrandMark /><span className="brand-t"><b>Studio Sample Desk</b><span>FC Group</span></span></div>
+        <div>
+          <div className="si-cloth">{CLOTH.map(([c, w], i) => <Swatch key={i} s={{ colour: c, weave: w }} />)}</div>
+          <div className="si-copy">
+            <h2>Every sample issued, every buyer's verdict, in one place.</h2>
+            <p>Studio visits, sample issue notes, feedback follow-up and D&amp;D dispatch for Noida, Surat, Jaipur, Tirupur and New York.</p>
+          </div>
+        </div>
+        <div className="si-foot">Customer Visit Digitization · CR v1.1</div>
+      </aside>
       <form className="si-card" noValidate onSubmit={async (e) => {
         e.preventDefault();
         if (!email.trim() || !password) return setErrs(["Enter your email and password."]);
@@ -67,6 +81,9 @@ export function ChangePassword({ forced = false }: { forced?: boolean }) {
       </div>
     </form>
   );
-  if (forced) return <div className="signin">{form}</div>;
-  return <><PageHead title="Change password" sub="Changing your password signs you out on other devices." /><div className="panel pad">{form}</div></>;
+  if (forced) return <div className="signin solo">{form}</div>;
+  return <><PageHead title="Change password" sub="Changing your password signs you out on other devices." />
+    <div className="acct-g"><div className="panel">{form}</div>
+      <aside className="panel acct-tips"><h2>A good password</h2><ul className="plain muted"><li>At least 10 characters</li><li>Upper and lower case letters</li><li>At least one digit</li><li>Not used for any other system</li></ul>
+        <p className="muted sm mt">After the change, every other device you are signed in on is signed out.</p></aside></div></>;
 }

@@ -1,43 +1,61 @@
 /*
-VOICE   Working tool for studio staff: calm, dense, exact.
-IDEA    A swatch card and an issue slip from a textile studio's sampling desk.
-PICTURE The woven swatches themselves: every sample is drawn in its colour and construction.
-COLOUR  Indigo-dye rail, neutral paper ground, marigold as the one sharp accent, madder for danger.
-TYPE    Schibsted Grotesk throughout; tabular numbers in tables.
+LOOM — design tokens for the Studio Sample Desk
+VOICE   A working instrument for studio staff: calm, dense, exact. Data first, chrome quiet.
+IDEA    The sampling desk of a textile studio: indigo-dyed cloth, a marigold tag, madder for warnings.
+COLOUR  Cool grey canvas and white work surfaces. Indigo is the one action colour; marigold marks
+        "you are here" and counts; madder is reserved for danger. Status colours are muted, never neon.
+TYPE    Inter (variable), 14px base, tabular figures in data. Titles are small and heavy rather than large.
+SHAPE   6px controls, 10px cards, 14px dialogs. Hairline borders do the structuring; shadows only lift.
 */
 :root {
-  color-scheme: light dark;
-  --indigo: #2f3f86;
-  --indigo-deep: #1f2a5c;
-  --marigold: #e0a526;
-  --madder: #a8323c;
+  color-scheme: light;
+  /* brand */
+  --indigo: #2f3c9e;
+  --indigo-deep: #1c245f;
+  --marigold: #dc9b1c;
+  --madder: #b4363f;
 
-  --bg: light-dark(#f5f5f2, #121419);
-  --paper: light-dark(#ffffff, #1a1d24);
-  --sunk: light-dark(#eeeeea, #22262f);
-  --ink: light-dark(#191b22, #eceef3);
-  --ink-2: light-dark(#5a5e6b, #a3a8b6);
-  --line: light-dark(#e1e1dc, #2e333e);
-  --line-2: light-dark(#cfcfc8, #3a404d);
-  --primary: light-dark(#2f3f86, #8d9cf0);
-  --primary-ink: light-dark(#ffffff, #10142a);
-  --primary-soft: light-dark(#e8eaf6, #232a4b);
-  --focus: light-dark(#e0a526, #f0c050);
-  --ok: light-dark(#2f7d4f, #6fcf97);
-  --ok-soft: light-dark(#e3f2e8, #17301f);
-  --warn: light-dark(#9a6408, #f0c050);
-  --warn-soft: light-dark(#fbf0d8, #33290f);
-  --bad: light-dark(#a8323c, #f08a92);
-  --bad-soft: light-dark(#f8e3e4, #3a1a1d);
-  --part: light-dark(#6a4fb0, #b9a5f0);
-  --part-soft: light-dark(#eee8fa, #2a2340);
+  /* surfaces */
+  --bg: #f3f4f7;          /* canvas */
+  --paper: #ffffff;       /* work surface */
+  --sunk: #f7f8fa;        /* table heads, wells */
+  --hover: #f1f3f7;
+  --ink: #161a22;
+  --ink-2: #5b6170;
+  --ink-3: #8a90a0;
+  --line: #e4e6ec;
+  --line-2: #d3d7df;
 
-  --r-s: 4px; --r-m: 8px; --r-l: 12px;
-  --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px; --sp-5: 24px; --sp-6: 32px;
-  --fs-s: 13px; --fs-b: 15px; --fs-m: 18px; --fs-l: 26px;
-  --shadow: 0 1px 2px rgba(20, 24, 40, .06), 0 4px 16px rgba(20, 24, 40, .06);
-  --font: 'Schibsted Grotesk', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --rail-w: 232px;
+  /* action */
+  --primary: #2f3c9e;
+  --primary-hover: #26318a;
+  --primary-ink: #ffffff;
+  --primary-soft: #eef0fb;
+  --primary-line: #c9cef2;
+  --focus-ring: 0 0 0 3px rgba(47, 60, 158, .18);
+  --focus: #2f3c9e;
+
+  /* status */
+  --ok: #1f7a4d;     --ok-soft: #e8f5ee;
+  --warn: #9c6209;   --warn-soft: #fdf3e1;
+  --bad: #b4363f;    --bad-soft: #fcebec;
+  --part: #6a4cc0;   --part-soft: #f1edfc;
+  --info: #2f6db5;   --info-soft: #eaf2fc;
+
+  /* geometry */
+  --r-s: 6px; --r-m: 8px; --r-l: 10px; --r-xl: 14px;
+  --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px; --sp-5: 20px; --sp-6: 28px;
+  --fs-xs: 12px; --fs-s: 13px; --fs-b: 14px; --fs-m: 15px; --fs-l: 20px;
+  --h-ctl: 36px; --h-ctl-sm: 30px;
+
+  --shadow-xs: 0 1px 2px rgba(16, 24, 40, .05);
+  --shadow: 0 1px 2px rgba(16, 24, 40, .04), 0 2px 6px rgba(16, 24, 40, .05);
+  --shadow-md: 0 4px 12px rgba(16, 24, 40, .08), 0 1px 3px rgba(16, 24, 40, .06);
+  --shadow-lg: 0 24px 48px -12px rgba(16, 24, 40, .22), 0 4px 12px rgba(16, 24, 40, .08);
+  --ease: cubic-bezier(.2, .7, .2, 1);
+
+  --font: 'Inter Variable', 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --rail-w: 248px;
+  --rail-w-c: 68px;
+  --top-h: 56px;
 }
-:root[data-theme=light] { color-scheme: light; }
-:root[data-theme=dark] { color-scheme: dark; }
