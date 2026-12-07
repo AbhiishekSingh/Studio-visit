@@ -93,3 +93,23 @@ def test_reminders_schedule(api, ids, db):
         sm.ok("post", f"/visits/{v['id']}/lines/{l['id']}/feedback", {"rating": 3, "interest": "Need more info", "channel": "In person"})
     clock.shift(days=5)
     assert all(str(x[0].id) != v["id"] for x in emails.reminders_due(db))
+
+
+def test_unconfigured_email_waits_in_queue(api, ids, db, monkeypatch):
+    from app.core.config import get_settings
+    from sqlalchemy import select
+    from app.models import Email
+    from app.services import emails as email_svc
+    sm1 = api("sm1")
+    c = make_customer(api("sa"), "Queue Buyer", "queue@shop.example", "+91 90000 00411", home=ids["studio"]["NOI"])
+    v = issue_visit(sm1, c["id"], ids["studio"]["NOI"], ids["swatch"][48:49])
+    monkeypatch.setattr(get_settings(), "email_backend", "auto")
+    monkeypatch.setattr(get_settings(), "smtp_host", "")
+    assert get_settings().email_mode == "unconfigured"
+    out = email_svc.send_due(db)
+    assert out.get("waiting_for_email_setup", 0) >= 1 and out["sent"] == 0
+    e = db.scalar(select(Email).where(Email.subject.contains(v["issue"]["no"])))
+    assert e.status == "Queued" and e.attempts == 0 and "not set up" in e.last_error
+    sa = api("sa")
+    assert sa.post(f"/emails/{e.id}/retry").status_code == 422
+    assert api("sa").ok("get", "/emails/status")["mode"] == "unconfigured"

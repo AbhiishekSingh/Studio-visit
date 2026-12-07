@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { get, post } from "../api/client";
 import type { AuditRow, Email, Page, Studio } from "../api/types";
 import { PageHead } from "../components/Layout";
-import { Btn, Empty, Icon, LoadError, Loading, Pager, useLoad, useToast } from "../components/ui";
+import { Btn, Callout, Empty, Icon, LoadError, Loading, Pager, useLoad, useToast } from "../components/ui";
 import { useAuth } from "../lib/auth";
 import { fmtDateTime } from "../lib/format";
 import { AuditTable, EmailTable } from "./Visit";
@@ -13,10 +13,16 @@ export function Emails() {
   const [f, setF] = useState({ status: "", kind: "" });
   const [offset, setOffset] = useState(0);
   const r = useLoad(() => get<Page<Email>>("/emails", { ...f, limit: 50, offset }), [JSON.stringify(f), offset]);
+  const st = useLoad(() => get<{ mode: string; host: string; port: number; from: string; from_name: string }>("/emails/status"), []);
   return (
     <>
       <PageHead title="Emails" sub="Every issue summary, reminder and link email, with delivery attempts. Failed emails retry automatically."
         actions={can("comms.retry") && <Btn onClick={async () => { const x = await post<{ queued: number; sent: number; failed: number }>("/jobs/reminders"); toast(`${x.queued} reminder(s) queued; ${x.sent} sent, ${x.failed} failed.`); r.reload(); }}><Icon n="clock" />Run reminders now</Btn>} />
+      {st.data && (st.data.mode === "smtp"
+        ? <Callout tone="ok" sm>Email is set up: sending through {st.data.host}:{st.data.port} from {st.data.from_name} &lt;{st.data.from}&gt;.</Callout>
+        : st.data.mode === "unconfigured"
+          ? <Callout tone="bad">Email is not set up on the server, so nothing is being sent. Emails wait in the queue and go out automatically once SMTP_HOST, SMTP_LOGIN, SMTP_PASSWORD and MAIL_FROM_EMAIL are filled in the server's .env file and the API is restarted.</Callout>
+          : <Callout sm>Email is in test mode ({st.data.mode}): emails are written to the server log, not sent.</Callout>)}
       <div className="toolbar">
         <select value={f.status} onChange={(e) => { setF({ ...f, status: e.target.value }); setOffset(0); }} aria-label="Status"><option value="">All statuses</option>{["Queued", "Sent", "Failed"].map((s) => <option key={s}>{s}</option>)}</select>
         <select value={f.kind} onChange={(e) => { setF({ ...f, kind: e.target.value }); setOffset(0); }} aria-label="Kind"><option value="">All kinds</option>{["Issue summary", "Reminder", "Corrected issue summary", "New feedback link"].map((s) => <option key={s}>{s}</option>)}</select>

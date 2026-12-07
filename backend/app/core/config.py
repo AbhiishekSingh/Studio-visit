@@ -38,16 +38,19 @@ class Settings(BaseSettings):
     smtp_starttls: bool = Field(True, validation_alias=AliasChoices("SMTP_STARTTLS", "FCV_SMTP_STARTTLS"))
     mail_from_email: str = Field("", validation_alias=AliasChoices("MAIL_FROM_EMAIL", "FCV_MAIL_FROM_EMAIL"))
     mail_from_name: str = Field("FC Group – Studio Sample Desk", validation_alias=AliasChoices("MAIL_FROM_NAME", "FCV_MAIL_FROM_NAME"))
+    # Send right after checkout, correction or a new link, instead of waiting for the next worker run.
+    email_send_immediately: bool = True
 
     @property
     def email_mode(self) -> str:
-        """smtp when the relay is fully configured (or forced), otherwise console."""
+        """smtp when the relay is fully configured; unconfigured when settings are missing (emails wait in the queue);
+        console only when chosen explicitly (tests and local demos: the email is written to the log and counted as sent)."""
         if self.email_backend in ("console", "fail"):
             return self.email_backend
         configured = bool(self.smtp_host and self.smtp_login and self.smtp_password and self.mail_from_email)
         if self.email_backend == "smtp" and not configured:
             raise RuntimeError("EMAIL_BACKEND=smtp but SMTP_HOST, SMTP_LOGIN, SMTP_PASSWORD or MAIL_FROM_EMAIL is missing.")
-        return "smtp" if configured else "console"
+        return "smtp" if configured else "unconfigured"
 
     media_dir: str = "media"
     max_photo_bytes: int = 2_000_000

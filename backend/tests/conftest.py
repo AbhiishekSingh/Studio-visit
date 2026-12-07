@@ -6,6 +6,7 @@ import sys
 
 os.environ.setdefault("FCV_ENV", "test")
 os.environ.setdefault("FCV_EMAIL_BACKEND", "console")
+os.environ.setdefault("FCV_EMAIL_SEND_IMMEDIATELY", "false")
 TEST_URL = os.environ.get("FCV_TEST_DATABASE_URL", "postgresql+psycopg://postgres@localhost:5432/fcvisit_test")
 os.environ["FCV_DATABASE_URL"] = TEST_URL
 

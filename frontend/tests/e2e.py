@@ -225,6 +225,11 @@ with sync_playwright() as pw:
     p.wait_for_selector("text=Settings saved.")
     check("settings saved", True)
 
+    p.get_by_role("link", name="Emails").click()
+    p.wait_for_selector(".callout")
+    em_txt = p.locator("main").inner_text()
+    check("Emails page says plainly that email is not set up", "Email is not set up on the server" in em_txt)
+    check("unsent emails show why they are waiting", "Not sent yet: email is not set up" in em_txt)
     p.get_by_role("link", name="Reports").click()
     p.wait_for_selector("table.tbl")
     with p.expect_download() as dl:

@@ -59,6 +59,12 @@ def emails(status: str = "", kind: str = "", limit: int = 50, offset: int = 0, c
     return {"items": [serial.email(e) for e in rows], "total": total}
 
 
+@router.get("/emails/status", tags=["emails"])
+def emails_status(c: Ctx = Depends(ready_ctx)):
+    c.require("comms.view")
+    return email_svc.status()
+
+
 @router.post("/emails/{email_id}/retry", tags=["emails"])
 def retry(email_id: uuid.UUID, c: Ctx = Depends(ready_ctx)):
     return serial.email(email_svc.retry(c, email_id))

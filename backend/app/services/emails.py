@@ -67,12 +67,34 @@ def render(e: Email, token_value: str | None) -> tuple[str, str]:
     return e.subject, text
 
 
+NOT_SET_UP = ("Not sent yet: email is not set up on the server (SMTP_HOST, SMTP_LOGIN, SMTP_PASSWORD or MAIL_FROM_EMAIL is "
+              "missing in .env). It goes out automatically once email is set up.")
+
+
+def explain_smtp_error(x: Exception) -> str:
+    """Turn an SMTP failure into a message that says what to fix."""
+    s = get_settings()
+    raw = str(x).strip() or x.__class__.__name__
+    if isinstance(x, smtplib.SMTPAuthenticationError):
+        return (f"Login rejected by {s.smtp_host}. Check SMTP_LOGIN and SMTP_PASSWORD (for Brevo: the SMTP login and an SMTP key "
+                f"from SMTP & API settings, not the account password). [{raw}]")
+    if isinstance(x, smtplib.SMTPSenderRefused):
+        return f"Sender {s.mail_from_email} refused. MAIL_FROM_EMAIL must be a verified sender or domain in Brevo. [{raw}]"
+    if isinstance(x, smtplib.SMTPRecipientsRefused):
+        return f"Recipient address refused by the mail server. [{raw}]"
+    if isinstance(x, (smtplib.SMTPConnectError, smtplib.SMTPServerDisconnected, TimeoutError, ConnectionError, OSError)) \
+            and not isinstance(x, smtplib.SMTPResponseException):
+        return (f"Could not reach {s.smtp_host}:{s.smtp_port}. Check SMTP_HOST and SMTP_PORT, and that the server's firewall or "
+                f"hosting provider allows outgoing connections on port {s.smtp_port}. [{raw}]")
+    return raw
+
+
 def _deliver(to: str, cc: str, subject: str, body: str) -> None:
-    """Plain smtplib over STARTTLS, the same as the existing ABG Follow-Up app (no vendor SDK)."""
+    """Plain smtplib over STARTTLS (port 587) or SSL (port 465), the same as the existing ABG Follow-Up app."""
     s = get_settings()
     mode = s.email_mode
     if mode == "console":
-        log.info("EMAIL (not sent: SMTP not configured) to=%s cc=%s subject=%s\n%s", to, cc, subject, body)
+        log.info("EMAIL (console mode, not sent) to=%s cc=%s subject=%s\n%s", to, cc, subject, body)
         return
     if mode == "fail":  # used by tests to simulate an outage
         raise RuntimeError("Mail server timed out (421).")
@@ -84,9 +106,14 @@ def _deliver(to: str, cc: str, subject: str, body: str) -> None:
         msg["Cc"] = cc
         recipients += [c.strip() for c in cc.split(",") if c.strip()]
     msg.set_content(body)
-    with smtplib.SMTP(s.smtp_host, s.smtp_port, timeout=20) as smtp:
-        if s.smtp_starttls:
-            smtp.starttls(context=ssl.create_default_context())
+    ctx = ssl.create_default_context()
+    if s.smtp_port == 465:
+        server = smtplib.SMTP_SSL(s.smtp_host, s.smtp_port, timeout=20, context=ctx)
+    else:
+        server = smtplib.SMTP(s.smtp_host, s.smtp_port, timeout=20)
+    with server as smtp:
+        if s.smtp_port != 465 and s.smtp_starttls:
+            smtp.starttls(context=ctx)
         smtp.login(s.smtp_login, s.smtp_password)
         smtp.send_message(msg, from_addr=s.mail_from_email, to_addrs=recipients)
 
@@ -108,13 +135,18 @@ def attempt(ctx: Ctx, e: Email, auto: bool = True) -> bool:
         e.status, e.next_attempt_at, e.last_error = "Failed", None, "Not sent: the feedback link no longer works."
         ctx.db.add(EmailAttempt(email_id=e.id, at=now, ok=False, error=e.last_error, auto=auto, by_name=ctx.name))
         return False
+    if get_settings().email_mode == "unconfigured":
+        # Keep it in the queue without using up retries; the worker sends it once SMTP is set up.
+        e.status, e.last_error, e.next_attempt_at = "Queued", NOT_SET_UP, now + timedelta(minutes=5)
+        return False
     subject, body = render(e, decrypt(tok.token_enc) if tok else None)
     e.attempts += 1
     try:
         _deliver(e.to_addr, e.cc_addr, subject, body)
         ok, err = True, ""
     except Exception as x:  # noqa: BLE001 - any delivery failure is recorded and retried
-        ok, err = False, str(x)[:500] or x.__class__.__name__
+        ok, err = False, explain_smtp_error(x)[:500]
+        log.warning("Email %s to %s failed: %s", e.no, e.to_addr, err)
     ctx.db.add(EmailAttempt(email_id=e.id, at=now, ok=ok, error=err, auto=auto, by_name=ctx.name))
     issue = ctx.db.get(Issue, e.issue_id)
     if ok:
@@ -138,14 +170,37 @@ def send_due(db, limit: int = 100) -> dict:
     rows = list(db.scalars(select(Email).where(Email.status.in_(("Queued", "Failed")), Email.next_attempt_at.is_not(None),
                                                  Email.next_attempt_at <= clock.now()).order_by(Email.created_at)
                            .limit(limit).with_for_update(skip_locked=True)))
-    sent = failed = 0
+    sent = failed = waiting = 0
     for e in rows:
         if attempt(ctx, e, auto=True):
             sent += 1
+        elif e.status == "Queued":
+            waiting += 1
         else:
             failed += 1
     db.commit()
-    return {"sent": sent, "failed": failed}
+    out = {"sent": sent, "failed": failed}
+    if waiting:
+        out["waiting_for_email_setup"] = waiting
+    return out
+
+
+def send_due_now() -> None:
+    """Run right after a request that queued an email, so the customer gets it at once instead of at the next worker run."""
+    if not get_settings().email_send_immediately:
+        return
+    from app.core.db import session
+    try:
+        with session() as db:
+            send_due(db, limit=20)
+    except Exception:  # noqa: BLE001 - the worker picks it up on its next run
+        log.exception("Immediate email send failed; the worker will retry.")
+
+
+def status() -> dict:
+    s = get_settings()
+    return {"mode": s.email_mode, "host": s.smtp_host, "port": s.smtp_port, "from": s.mail_from_email,
+            "from_name": s.mail_from_name, "immediate": s.email_send_immediately}
 
 
 def retry(ctx: Ctx, email_id: uuid.UUID) -> Email:
@@ -160,6 +215,8 @@ def retry(ctx: Ctx, email_id: uuid.UUID) -> Email:
         raise Invalid("This email was already sent.")
     if not link_live(ctx, e):
         raise Invalid("This email’s feedback link no longer works (withdrawn, expired or replaced). Issue a new link instead of retrying.")
+    if get_settings().email_mode == "unconfigured":
+        raise Invalid("Email is not set up on the server yet (SMTP settings missing in .env). The email stays queued and goes out once it is set up.")
     audit.log(ctx, "Email", e.id, issue.no, "Retry requested", f"Attempt {e.attempts + 1}", studio_id=issue.visit.studio_id)
     attempt(ctx, e, auto=False)
     ctx.db.commit()

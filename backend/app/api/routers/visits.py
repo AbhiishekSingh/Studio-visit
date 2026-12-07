@@ -2,7 +2,7 @@ import uuid
 from datetime import date
 from decimal import Decimal
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, BackgroundTasks, Depends
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.api import serial
@@ -188,8 +188,10 @@ def checkout_check(visit_id: uuid.UUID, c: Ctx = Depends(ready_ctx)):
 
 
 @router.post("/{visit_id}/checkout")
-def checkout(visit_id: uuid.UUID, body: VersionIn, c: Ctx = Depends(ready_ctx)):
-    return _v(c, svc.checkout(c, visit_id, body.version))
+def checkout(visit_id: uuid.UUID, body: VersionIn, bg: BackgroundTasks, c: Ctx = Depends(ready_ctx)):
+    out = _v(c, svc.checkout(c, visit_id, body.version))
+    bg.add_task(email_svc.send_due_now)
+    return out
 
 
 # ---- after issue ----
@@ -199,10 +201,13 @@ def record_feedback(visit_id: uuid.UUID, line_id: uuid.UUID, body: FeedbackIn, c
 
 
 @router.post("/{visit_id}/correct")
-def correct(visit_id: uuid.UUID, body: CorrectIn, c: Ctx = Depends(ready_ctx)):
+def correct(visit_id: uuid.UUID, body: CorrectIn, bg: BackgroundTasks, c: Ctx = Depends(ready_ctx)):
     d = body.model_dump()
     ch = {"qty": d["qty"], "remove": d["remove"], "add": d["add"], "customer_id": d["customer_id"], "email": d["email"]}
-    return _v(c, svc.correct(c, visit_id, ch, d["reason"], d["resend"]))
+    out = _v(c, svc.correct(c, visit_id, ch, d["reason"], d["resend"]))
+    if d["resend"]:
+        bg.add_task(email_svc.send_due_now)
+    return out
 
 
 @router.post("/{visit_id}/void")
@@ -216,8 +221,11 @@ def revoke(visit_id: uuid.UUID, c: Ctx = Depends(ready_ctx)):
 
 
 @router.post("/{visit_id}/link/regenerate")
-def regenerate(visit_id: uuid.UUID, body: ResendIn, c: Ctx = Depends(ready_ctx)):
-    return _v(c, svc.regenerate_link(c, visit_id, body.resend))
+def regenerate(visit_id: uuid.UUID, body: ResendIn, bg: BackgroundTasks, c: Ctx = Depends(ready_ctx)):
+    out = _v(c, svc.regenerate_link(c, visit_id, body.resend))
+    if body.resend:
+        bg.add_task(email_svc.send_due_now)
+    return out
 
 
 @router.get("/{visit_id}/link")
