@@ -52,19 +52,22 @@ def queue(ctx: Ctx, v: Visit, kind: str, reminder_days: list[int] | None = None)
 
 
 def render(e: Email, token_value: str | None) -> tuple[str, str]:
-    s = e.snap
-    rows = "\n".join(f"  {l['code']}  {l['name']} – {l['qty']} {l['unit']}" for l in s["lines"])
     link = feedback_url(token_value) if token_value else "(link unavailable)"
+    return e.subject, compose(e.kind, e.snap, link)
+
+
+def compose(kind: str, s: dict, link: str) -> str:
+    """The plain-text body. Used for sending and for the preview on the Review and issue page."""
+    rows = "\n".join(f"  {l['code']}  {l['name']} – {l['qty']} {l['unit']}" for l in s["lines"])
     exp = (s.get("expires_at") or "")[:10]
     intro = {
         "Issue summary": f"Thank you for visiting {s['studio']}. These samples were issued to you under {s['issue_no']}:",
         "Reminder": f"We'd value your feedback on the samples from {s['studio']} ({s['issue_no']}) that you haven't rated yet:",
         "Corrected issue summary": f"Your sample issue {s['issue_no']} from {s['studio']} was corrected (version {s['version']}). It now lists:",
         "New feedback link": f"Here is a new feedback link for the samples from {s['studio']} ({s['issue_no']}):",
-    }[e.kind]
-    text = (f"Hello {s['first_name'] or 'there'},\n\n{intro}\n\n{rows}\n\nShare your feedback on each sample here (no sign-in needed):\n{link}\n"
+    }[kind]
+    return (f"Hello {s['first_name'] or 'there'},\n\n{intro}\n\n{rows}\n\nShare your feedback on each sample here (no sign-in needed):\n{link}\n"
             f"\nThis link works until {exp}.\n\nFC Group")
-    return e.subject, text
 
 
 NOT_SET_UP = ("Not sent yet: email is not set up on the server (SMTP_HOST, SMTP_LOGIN, SMTP_PASSWORD or MAIL_FROM_EMAIL is "

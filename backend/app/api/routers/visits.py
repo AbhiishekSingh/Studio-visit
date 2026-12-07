@@ -181,6 +181,11 @@ def cancel(visit_id: uuid.UUID, body: CancelIn, c: Ctx = Depends(ready_ctx)):
     return _v(c, svc.cancel_draft(c, visit_id, body.reason, body.remarks))
 
 
+@router.get("/{visit_id}/review")
+def review(visit_id: uuid.UUID, c: Ctx = Depends(ready_ctx)):
+    return svc.review(c, visit_id)
+
+
 @router.get("/{visit_id}/checkout-check")
 def checkout_check(visit_id: uuid.UUID, c: Ctx = Depends(ready_ctx)):
     v = svc.get_visit(c, visit_id)

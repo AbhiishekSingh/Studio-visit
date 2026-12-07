@@ -240,3 +240,27 @@ def test_drafts_page_filters_and_scope(api, ids):
     assert nos(sm1, date_from=tomorrow) == []
     assert sm1.get("/visits/drafts", params={"state": "bogus"}).status_code == 422
     assert d3["no"] in nos(sa)
+
+
+def test_review_page_data(api, ids):
+    sa, sm1, sm2 = api("sa"), api("sm1"), api("sm2")
+    c = make_customer(sa, "Review Buyer", "review@shop.example", "+91 90000 00511", home=ids["studio"]["NOI"])
+    d = _draft(sm1, c["id"], ids["studio"]["NOI"], ids["swatch"][36:38])
+    r = sm1.ok("get", f"/visits/{d['id']}/review")
+    assert r["status"] == "Draft" and all(x["ok"] for x in r["checks"]) and r["errors"] == []
+    assert r["email"]["to"] == "review@shop.example" and r["email"]["cc"] == "arjun.batra@example.com"
+    body = r["email"]["body"]
+    assert "Hello Review," in body and d["line_items"][0]["code"] in body and r["expires_on"] in body
+    assert r["issue_no_pattern"].startswith("SIN-NOI-") and len(r["reminder_dates"]) == len(r["reminder_days"])
+    assert sm2.get(f"/visits/{d['id']}/review").status_code in (403, 404)       # another studio's draft
+    sm1.ok("post", f"/visits/{d['id']}/checkout", {"version": sm1.ok("get", f"/visits/{d['id']}")["version"]})
+    assert sm1.ok("get", f"/visits/{d['id']}/review")["status"] == "Issued"
+
+
+def test_review_flags_missing_email(api, ids):
+    sa, sm1 = api("sa"), api("sm1")
+    c = make_customer(sa, "No Mail Buyer", "", "+91 90000 00512", home=ids["studio"]["NOI"])
+    d = _draft(sm1, c["id"], ids["studio"]["NOI"], ids["swatch"][38:39])
+    r = sm1.ok("get", f"/visits/{d['id']}/review")
+    email_check = next(x for x in r["checks"] if x["key"] == "email")
+    assert email_check["ok"] is False and any(e["field"] == "email" for e in r["errors"])

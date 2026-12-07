@@ -28,7 +28,7 @@ const NAV: { group: string; items: NavItem[] }[] = [
   ] },
 ];
 const EXTRA_CRUMBS: [RegExp, string, string][] = [
-  [/^\/visit\//, "Studio desk", "Visit"], [/^\/customers\/.+/, "Customers", "Customer"], [/^\/dd\/.+/, "Customers", "D&D engagement"], [/^\/account/, "Account", "Change password"],
+  [/^\/visit\/[^/]+\/review/, "Studio desk", "Review and issue"], [/^\/visit\//, "Studio desk", "Visit"], [/^\/customers\/.+/, "Customers", "Customer"], [/^\/dd\/.+/, "Customers", "D&D engagement"], [/^\/account/, "Account", "Change password"],
 ];
 
 function isOn(to: string, path: string) {
@@ -38,8 +38,8 @@ function isOn(to: string, path: string) {
 }
 
 function crumbFor(path: string): [string, string] {
-  for (const g of NAV) for (const n of g.items) if (isOn(n.to, path)) return [g.group, n.label];
   for (const [re, g, l] of EXTRA_CRUMBS) if (re.test(path)) return [g, l];
+  for (const g of NAV) for (const n of g.items) if (isOn(n.to, path)) return [g.group, n.label];
   return ["Studio Sample Desk", ""];
 }
 

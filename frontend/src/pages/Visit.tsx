@@ -4,7 +4,7 @@ import { ApiError, del, get, post, put } from "../api/client";
 import type { AuditRow, Email, Line, Page, Sample, SampleType, Visit } from "../api/types";
 import { PageHead } from "../components/Layout";
 import {
-  Badge, Btn, Callout, Empty, ErrorBox, errText, Field, FormModal, Icon, LoadError, Loading, Modal, Radios, Rating,
+  Badge, Btn, Callout, Empty, errText, Field, FormModal, Icon, LoadError, Loading, Modal, Radios, Rating,
   Stars, Swatch, Tabs, useLoad, useToast,
 } from "../components/ui";
 import { useAuth } from "../lib/auth";
@@ -28,7 +28,6 @@ function Workspace({ v, set, reload }: { v: Visit; set: (v: Visit) => void; relo
   const [type, setType] = useState("");
   const [offset, setOffset] = useState(0);
   const [cartOpen, setCartOpen] = useState(false);
-  const [checkout, setCheckout] = useState(false);
   const [cancel, setCancel] = useState(false);
   const types = useLoad(() => get<SampleType[]>("/sample-types"), []);
   const [debQ, setDebQ] = useState("");
@@ -123,10 +122,9 @@ function Workspace({ v, set, reload }: { v: Visit; set: (v: Visit) => void; relo
         </div>
         <div className="cart-a">
           <Btn kind="sm" disabled={!v.line_items.length} onClick={() => run(() => post<Visit>(`/visits/${v.id}/save`, { version: v.version }), "Draft saved.")}>Save draft</Btn>
-          <button className="btn primary sm" disabled={!v.line_items.length} onClick={() => setCheckout(true)}>Review and issue</button>
+          <Link className={`btn primary sm ${v.line_items.length ? "" : "is-off"}`} aria-disabled={!v.line_items.length} to={v.line_items.length ? `/visit/${v.id}/review` : "#"} onClick={(e) => { if (!v.line_items.length) e.preventDefault(); }}>Review and issue</Link>
         </div>
       </aside>
-      {checkout && <CheckoutDialog v={v} onClose={() => setCheckout(false)} onDone={(nv) => { set(nv); toast(`Issued as ${nv.issue!.no}. The summary email is on its way.`); }} />}
       {cancel && <CancelDialog v={v} onClose={() => setCancel(false)} onDone={set} />}
     </div>
   );
@@ -150,34 +148,6 @@ function CartLine({ l, onQty, onRemove }: { l: Line; onQty: (q: string) => void;
         <button className="icon-btn sm rm" aria-label={`Remove ${l.code}`} onClick={onRemove}><Icon n="trash" /></button>
       </div>
     </div>
-  );
-}
-
-function CheckoutDialog({ v, onClose, onDone }: { v: Visit; onClose: () => void; onDone: (v: Visit) => void }) {
-  const chk = useLoad(() => get<{ errors: { field: string; msg: string }[] }>(`/visits/${v.id}/checkout-check`), []);
-  const [busy, setBusy] = useState(false);
-  const [errs, setErrs] = useState<string[]>([]);
-  const blocked = (chk.data?.errors.length || 0) > 0;
-  return (
-    <Modal title="Review and issue" onClose={onClose}
-      footer={<><button className="btn ghost" onClick={onClose}>Back to cart</button>
-        <button className={`btn primary ${busy ? "is-busy" : ""}`} disabled={busy || blocked || !chk.data} onClick={async () => {
-          if (busy) return;
-          setBusy(true); setErrs([]);
-          try { onDone(await post<Visit>(`/visits/${v.id}/checkout`, { version: v.version })); onClose(); }
-          catch (e) { setErrs(errText(e)); } finally { setBusy(false); }
-        }}>Issue samples</button></>}>
-      <ErrorBox messages={errs} />
-      {chk.data && blocked && <ErrorBox messages={chk.data.errors.map((e) => e.msg)} />}
-      {blocked && chk.data!.errors.some((e) => e.field === "email") && <p><Link to={`/customers/${v.customer.id}`}>Open the customer</Link> to add an email, then come back.</p>}
-      <div className="ck-sum">
-        <div><span className="muted">Customer</span><b>{v.customer_current.name}</b><span>{v.customer_current.email || "No email"}</span></div>
-        <div><span className="muted">Studio</span><b>{v.studio.name}</b><span>{fmtDate(v.visit_date)}</span></div>
-      </div>
-      <table className="tbl"><thead><tr><th>Code</th><th>Sample</th><th className="num">Quantity</th></tr></thead>
-        <tbody>{v.line_items.map((l) => <tr key={l.id}><td>{l.code}</td><td>{l.name}</td><td className="num">{qtyFmt(l.qty, l.unit)}</td></tr>)}</tbody></table>
-      <p className="muted sm">Issuing locks this visit, creates the Sample Issue Note and emails the customer a summary with a feedback link. Only a Super Admin can correct it afterwards.</p>
-    </Modal>
   );
 }
 

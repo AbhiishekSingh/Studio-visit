@@ -7,7 +7,7 @@ from sqlalchemy import select
 from app.core import clock
 from app.core.errors import Conflict, Denied, Invalid, NotFound
 from app.core.security import encrypt, new_opaque_token, token_hash
-from app.models import Customer, FeedbackToken, Issue, IssueVersion, Sample, Studio, Visit, VisitLine
+from app.models import Customer, FeedbackToken, Issue, IssueVersion, Sample, Studio, User, Visit, VisitLine
 from app.models.visits import FEEDBACK_CHANNELS, INTERESTS, PURPOSES
 from app.services import audit, numbering
 from app.services import settings as settings_svc
@@ -422,6 +422,51 @@ def checkout_errors(ctx: Ctx, v: Visit) -> list[dict]:
     if not v.studio.active:
         errs.append({"field": "studio", "msg": "This studio has been deactivated."})
     return errs
+
+
+def review(ctx: Ctx, visit_id: uuid.UUID) -> dict:
+    """Everything the Review and issue page shows before the samples are issued: the checks, the exact email
+    the customer will get (with a placeholder number and link, both made at issue), the link validity and
+    reminder schedule, feedback still pending from earlier issues and whether email is set up."""
+    from app.services import emails
+    v = get_visit(ctx, visit_id)
+    if v.status != "Draft":
+        return {"status": v.status, "issue_no": v.issue.no if v.issue else None}
+    ctx.require("visit.create")
+    s = settings_svc.get_all(ctx.db)
+    st, c = v.studio, v.customer
+    today = clock.local_date(st.timezone)
+    expires = today + timedelta(days=s["link_days"])
+    issue_no = f"SIN-{st.code}-{today.year}-____"
+    lines, samples = [], {}
+    for l in v.lines:
+        smp = ctx.db.get(Sample, l.sample_id)
+        lines.append({"code": smp.code, "name": smp.name, "qty": fmt_qty(l.qty), "unit": smp.type.unit})
+        samples[str(l.id)] = {"colour": smp.colour, "colour_name": smp.colour_name, "weave": smp.weave, "collection": smp.collection,
+                              "season": smp.season, "composition": smp.composition, "gsm": smp.gsm,
+                              "image_url": f"/media/{smp.image_path}" if smp.image_path else None}
+    snap = {"studio": st.name, "first_name": (c.name or "").split(" ")[0], "issue_no": issue_no, "version": 1,
+            "expires_at": expires.isoformat(), "lines": lines}
+    owner = ctx.db.get(User, v.created_by_id) if v.created_by_id else None
+    errs = checkout_errors(ctx, v)
+    pend = pending_for(ctx, c.id)
+    mail = emails.status()
+    checks = [
+        {"key": "customer", "label": "Customer is active", "ok": c.active},
+        {"key": "email", "label": "Customer has a valid email address", "ok": not any(e["field"] == "email" for e in errs)},
+        {"key": "lines", "label": "Cart has at least one sample", "ok": bool(v.lines)},
+        {"key": "qty", "label": "Every sample is active and within its quantity limit", "ok": not any(e["field"] == "line" for e in errs)},
+        {"key": "studio", "label": "Studio is active", "ok": st.active},
+    ]
+    return {
+        "status": v.status, "checks": checks, "errors": errs, "issue_no_pattern": issue_no,
+        "link_days": s["link_days"], "expires_on": expires.isoformat(), "reminder_days": list(s["reminder_days"]),
+        "reminder_dates": [(today + timedelta(days=d)).isoformat() for d in s["reminder_days"]],
+        "email": {"to": c.email, "cc": owner.email if owner else "", "subject": f"Samples issued at {st.name} – {issue_no}",
+                  "body": emails.compose("Issue summary", snap, "(a personal feedback link is created when you issue)"),
+                  "mode": mail["mode"], "from": mail["from"], "from_name": mail["from_name"]},
+        "pending": pend, "samples": samples,
+    }
 
 
 def checkout(ctx: Ctx, visit_id: uuid.UUID, expected_version: int | None = None) -> Visit:
